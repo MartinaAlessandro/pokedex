@@ -1,0 +1,51 @@
+package com.truelayer.pokedex.client;
+
+import com.truelayer.pokedex.dto.FunTranslationResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.util.Optional;
+
+/**
+ * Wrapper around the FunTranslations API. Any failure here (rate-limited,
+ * timeout, malformed response, etc.) is swallowed and surfaced as an empty
+ * Optional rather than an exception - per the brief, the caller falls back
+ * to the standard description when "for whatever reason" a translation
+ * isn't available, rather than failing the whole request.
+ */
+@Component
+public class TranslationClient {
+
+    private static final Logger log = LoggerFactory.getLogger(TranslationClient.class);
+
+    private final RestClient restClient;
+
+    public TranslationClient(RestClient.Builder restClientBuilder,
+                              @Value("${funtranslations.base-url}") String baseUrl) {
+        this.restClient = restClientBuilder.baseUrl(baseUrl).build();
+    }
+
+    public Optional<String> translate(TranslationType type, String text) {
+        try {
+            FunTranslationResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/translate/{type}.json")
+                            .queryParam("text", text)
+                            .build(type.getPath()))
+                    .retrieve()
+                    .body(FunTranslationResponse.class);
+
+            return Optional.ofNullable(response)
+                    .map(FunTranslationResponse::contents)
+                    .map(FunTranslationResponse.Contents::translated)
+                    .filter(translated -> !translated.isBlank());
+        } catch (RestClientException e) {
+            log.warn("Translation request failed for type '{}': {}", type, e.getMessage());
+            return Optional.empty();
+        }
+    }
+}

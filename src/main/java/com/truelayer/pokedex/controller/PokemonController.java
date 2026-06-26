@@ -21,4 +21,9 @@ public class PokemonController {
     public PokemonResponse getPokemon(@PathVariable String name) {
         return pokemonService.getPokemon(name);
     }
+
+    @GetMapping("/translated/{name}")
+    public PokemonResponse getTranslatedPokemon(@PathVariable String name) {
+        return pokemonService.getTranslatedPokemon(name);
+    }
 }
