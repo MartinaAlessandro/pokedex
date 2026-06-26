@@ -1,0 +1,10 @@
+server:
+  port: 5000
+
+pokeapi:
+  base-url: https://pokeapi.co/api/v2
+
+funtranslations:
+  # As provided in the challenge brief. Mirrors the official FunTranslations
+  # API shape: GET /translate/{type}.json?text=...
+  base-url: https://funtranslations.mercxry.me
