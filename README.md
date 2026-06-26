@@ -1,0 +1,120 @@
+# Pokedex API
+
+A small REST API that returns Pokémon information, optionally translated into
+Shakespearean or Yoda-speak. Built for the Software Engineering Challenge.
+
+## Endpoints
+
+| Method | Path                          | Description                                  |
+|--------|-------------------------------|-----------------------------------------------|
+| GET    | `/pokemon/{name}`             | Standard Pokémon information                  |
+| GET    | `/pokemon/translated/{name}`  | Pokémon information with a "fun" translated description |
+
+### Translation rule
+1. Cave habitat **or** legendary → Yoda translation
+2. Everything else → Shakespeare translation
+3. If the translation can't be obtained for any reason → fall back to the standard description
+
+## Requirements
+- Java 17
+- Maven 3.9+
+
+No wrapper script is committed, so install these first if you don't already have them:
+
+- **macOS (Homebrew):** `brew install openjdk@17 maven`
+- **Ubuntu/Debian:** `sudo apt install openjdk-17-jdk maven`
+- **Windows:** install [Temurin 17](https://adoptium.net) and [Maven](https://maven.apache.org/download.cgi), or `choco install temurin17 maven`
+
+Verify with:
+```
+java -version   # should report 17.x
+mvn -version
+```
+
+## Running the app
+```
+mvn spring-boot:run
+```
+The API starts on **http://localhost:5000**.
+
+## Example calls
+```
+http http://localhost:5000/pokemon/mewtwo
+http http://localhost:5000/pokemon/translated/mewtwo
+
+http http://localhost:5000/pokemon/zubat              # cave-dwelling, non-legendary
+http http://localhost:5000/pokemon/translated/zubat   # -> Yoda
+
+http http://localhost:5000/pokemon/does-not-exist     # -> 404
+```
+
+## Running the tests
+```
+mvn test
+```
+Unit tests mock both upstream clients (`PokeApiClient`, `TranslationClient`), so they
+run instantly and don't depend on network access or third-party rate limits. They cover:
+- standard description/habitat/legendary mapping, including a `null` habitat
+- the Yoda-vs-Shakespeare selection rule (legendary, cave habitat, neither)
+- falling back to the standard description when translation is unavailable
+- HTTP status codes returned by the controller (200 / 404 / 502)
+
+## Running with Docker
+```
+docker build -t pokedex-api .
+docker run -p 5000:5000 pokedex-api
+```
+
+## Design decisions
+- **Layered architecture** (`controller` → `service` → `client`): the translation rule
+  and fallback behaviour live entirely in `PokemonService`, so they're unit-testable
+  without spinning up a server or calling any real HTTP endpoint.
+- **Java records** for all DTOs and response models — immutable, concise, and make the
+  JSON shape explicit via `@JsonProperty` where PokéAPI's snake_case or the brief's
+  exact casing (`isLegendary`) needs to be matched.
+- **Spring's `RestClient`** rather than `RestTemplate`/`WebClient`: the calls are
+  synchronous, and `RestClient` is the current, non-deprecated choice for blocking
+  HTTP in Spring 6+.
+- **Translation failures never fail the request.** Per the brief, if a description
+  "can't be translated for whatever reason", the standard description is returned.
+  `TranslationClient.translate(...)` returns `Optional.empty()` on any failure rather
+  than letting an exception propagate, so this fallback is a one-line `.orElse(...)`
+  in the service.
+- **Habitat can be absent.** A few PokéAPI species (e.g. Ditto) have no habitat —
+  handled explicitly rather than assumed always-present.
+- **Centralized error handling** via `@RestControllerAdvice`: a missing Pokémon
+  returns `404` with a clear message; any other upstream failure returns `502`
+  rather than leaking a stack trace.
+- Base URLs and port live in `application.yml`, not hardcoded, so they can be
+  overridden per environment without touching code.
+
+## What I'd do differently for production
+- **Caching.** PokéAPI species data barely changes, and FunTranslations' free tier
+  is heavily rate-limited. I'd cache both upstream responses (Caffeine locally, or
+  Redis across instances) keyed by Pokémon name and translation type.
+- **Resilience.** Add retries with backoff and a circuit breaker (e.g. Resilience4j)
+  around both upstream calls, with explicit connect/read timeouts — right now a slow
+  upstream can hang a request indefinitely.
+- **Observability.** Structured logging with correlation IDs, metrics
+  (Micrometer/Prometheus), and tracing, instead of plain `log.warn`/`log.error`.
+- **API docs.** Expose OpenAPI/Swagger UI via springdoc-openapi.
+- **Edge concerns.** Input validation, rate limiting, and an API key/OAuth2 layer
+  if this were a real public product rather than a take-home exercise.
+- **Integration tests against real shapes.** Add WireMock-based contract tests for
+  PokéAPI and FunTranslations, in addition to the mocked unit tests, to catch
+  upstream schema drift.
+- **CI.** A GitHub Actions workflow running `mvn verify` and the Docker build on
+  every push/PR.
+
+## Project layout
+```
+src/main/java/com/truelayer/pokedex/
+  controller/   REST endpoints
+  service/      Translation-selection & fallback logic (the interesting bit)
+  client/       Thin wrappers around PokeAPI and FunTranslations
+  dto/          Immutable request/response/upstream models
+  exception/    Domain exception + global @RestControllerAdvice
+src/test/java/...
+  service/      Unit tests for the translation rule and fallback behaviour
+  controller/   MockMvc tests for HTTP status codes and response shape
+```
