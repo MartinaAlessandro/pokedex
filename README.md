@@ -96,8 +96,9 @@ docker run -p 5000:5000 pokedex-api
 - **Translation results are cached** (`TranslationCache`) keyed by translation type +
   text, with a configurable TTL and an on/off switch — see "Translation caching"
   above. It's a plain `ConcurrentHashMap`, not Caffeine/Redis: no extra dependency
-  for something this size, and it's injected with a `Clock` so TTL expiry is testable
-  without sleeping the test thread.
+  for something this size. `Clock` is exposed as its own Spring bean (`ClockConfig`)
+  rather than called directly, so the cache has exactly one constructor and tests
+  can pass in a fake clock to exercise TTL expiry without sleeping the test thread.
 - **Centralized error handling** via `@RestControllerAdvice`: a missing Pokémon
   returns `404` with a clear message; any other upstream failure returns `502`
   rather than leaking a stack trace.

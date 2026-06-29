@@ -14,7 +14,7 @@ class TranslationCacheTest {
 
     @Test
     void getReturnsEmptyWhenCacheIsDisabled() {
-        TranslationCache cache = new TranslationCache(false, Duration.ofHours(1), Clock.systemUTC());
+        TranslationCache cache = new TranslationCache(false, "PT1H", Clock.systemUTC());
 
         cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
 
@@ -25,7 +25,7 @@ class TranslationCacheTest {
     @Test
     void cachesAndReturnsValueWithinTtl() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
-        TranslationCache cache = new TranslationCache(true, Duration.ofMinutes(10), clock);
+        TranslationCache cache = new TranslationCache(true, "PT10M", clock);
 
         cache.put(TranslationType.SHAKESPEARE, "hello", "Good morrow.");
         clock.advanceBy(Duration.ofMinutes(5));
@@ -36,7 +36,7 @@ class TranslationCacheTest {
     @Test
     void expiresEntryAfterTtlElapses() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
-        TranslationCache cache = new TranslationCache(true, Duration.ofMinutes(10), clock);
+        TranslationCache cache = new TranslationCache(true, "PT10M", clock);
 
         cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
         clock.advanceBy(Duration.ofMinutes(11));
@@ -46,7 +46,7 @@ class TranslationCacheTest {
 
     @Test
     void cacheKeyDistinguishesByTranslationType() {
-        TranslationCache cache = new TranslationCache(true, Duration.ofHours(1), Clock.systemUTC());
+        TranslationCache cache = new TranslationCache(true, "PT1H", Clock.systemUTC());
 
         cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
 
@@ -55,11 +55,11 @@ class TranslationCacheTest {
 
     @Test
     void puttingIsANoOpWhenDisabled() {
-        TranslationCache enabledLater = new TranslationCache(false, Duration.ofHours(1), Clock.systemUTC());
+        TranslationCache cache = new TranslationCache(false, "PT1H", Clock.systemUTC());
 
-        enabledLater.put(TranslationType.SHAKESPEARE, "anything", "should not be stored");
+        cache.put(TranslationType.SHAKESPEARE, "anything", "should not be stored");
 
-        assertThat(enabledLater.get(TranslationType.SHAKESPEARE, "anything")).isEmpty();
+        assertThat(cache.get(TranslationType.SHAKESPEARE, "anything")).isEmpty();
     }
 
     /**

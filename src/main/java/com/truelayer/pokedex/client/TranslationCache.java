@@ -1,6 +1,5 @@
 package com.truelayer.pokedex.client;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +21,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * Toggle with {@code funtranslations.cache.enabled}; entries expire after
  * {@code funtranslations.cache.ttl} (ISO-8601 duration, e.g. {@code PT1H}).
  *
+ * {@code Clock} is a Spring bean (see {@code ClockConfig}) rather than a
+ * direct {@code Clock.systemUTC()} call, so this class has exactly one
+ * constructor - tests call it directly with a fake clock to exercise TTL
+ * expiry without sleeping the test thread, and there's no ambiguity for
+ * Spring to resolve at startup.
+ *
  * For a multi-instance production deployment this would be swapped for a
  * shared cache (e.g. Redis) so all instances benefit from the same entries -
  * see the README. A plain {@code ConcurrentHashMap} with no eviction beyond
@@ -35,22 +40,11 @@ public class TranslationCache {
     private final Clock clock;
     private final Map<String, CacheEntry> entries = new ConcurrentHashMap<>();
 
-    // Explicitly marked: this class has a second, package-private constructor
-    // (below) used only by tests to inject a controllable Clock. With two
-    // constructors and no @Autowired, Spring can't tell which one to use for
-    // the bean and fails with "No default constructor found" - this
-    // annotation removes the ambiguity.
-    @Autowired
     public TranslationCache(@Value("${funtranslations.cache.enabled:true}") boolean enabled,
-                             @Value("${funtranslations.cache.ttl:PT1H}") String ttl) {
-        this(enabled, Duration.parse(ttl), Clock.systemUTC());
-    }
-
-    // Package-private constructor used by tests to inject a fixed/advanceable Clock,
-    // so TTL expiry can be tested without sleeping the test thread.
-    TranslationCache(boolean enabled, Duration ttl, Clock clock) {
+                             @Value("${funtranslations.cache.ttl:PT1H}") String ttl,
+                             Clock clock) {
         this.enabled = enabled;
-        this.ttl = ttl;
+        this.ttl = Duration.parse(ttl);
         this.clock = clock;
     }
 
