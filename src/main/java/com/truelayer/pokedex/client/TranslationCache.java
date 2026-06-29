@@ -1,5 +1,6 @@
 package com.truelayer.pokedex.client;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +35,12 @@ public class TranslationCache {
     private final Clock clock;
     private final Map<String, CacheEntry> entries = new ConcurrentHashMap<>();
 
+    // Explicitly marked: this class has a second, package-private constructor
+    // (below) used only by tests to inject a controllable Clock. With two
+    // constructors and no @Autowired, Spring can't tell which one to use for
+    // the bean and fails with "No default constructor found" - this
+    // annotation removes the ambiguity.
+    @Autowired
     public TranslationCache(@Value("${funtranslations.cache.enabled:true}") boolean enabled,
                              @Value("${funtranslations.cache.ttl:PT1H}") String ttl) {
         this(enabled, Duration.parse(ttl), Clock.systemUTC());
