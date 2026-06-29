@@ -103,7 +103,10 @@ docker run -p 5000:5000 pokedex-api
   has no concept of "on/off": it just knows how to be a cache. The
   `funtranslations.cache.enabled` switch is owned by `TranslationClient`, the
   orchestrator deciding whether to consult it at all — keeping those two concerns
-  apart. `Clock` is exposed as its own Spring bean (`ClockConfig`) rather than called
+  apart. `Clock` is exposed as its own Spring bean (defined directly in
+  `PokedexApiApplication`, since that's already a `@Configuration` class
+  underneath `@SpringBootApplication` — no need for a separate config class
+  just for one bean) rather than called
   directly, so the cache has exactly one constructor and tests can pass in a fake
   clock to exercise TTL expiry without sleeping the test thread.
 - **Centralized error handling** via `@RestControllerAdvice`: a missing Pokémon

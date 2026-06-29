@@ -24,10 +24,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * itself; baking an enabled/disabled switch in here would make this do two
  * unrelated jobs.
  *
- * {@code Clock} is a Spring bean (see {@code ClockConfig}) rather than a
- * direct {@code Clock.systemUTC()} call, so this class has exactly one
- * constructor - tests call it directly with a fake clock to exercise TTL
- * expiry without sleeping the test thread.
+ * {@code Clock} is a Spring bean (defined in {@code PokedexApiApplication})
+ * rather than a direct {@code Clock.systemUTC()} call, so this class has
+ * exactly one constructor - tests call it directly with a fake clock to
+ * exercise TTL expiry without sleeping the test thread.
  *
  * For a multi-instance production deployment this would be swapped for a
  * shared cache (e.g. Redis) so all instances benefit from the same entries -
