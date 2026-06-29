@@ -25,6 +25,11 @@ funtranslations:
     enabled: true   # set to false to always hit the network
     ttl: PT1H       # ISO-8601 duration
 ```
+Eviction is **lazy**: an expired entry is removed the next time it's read, not by a
+background sweep. Given the keyspace is bounded (Pokémon name × translation type,
+a few thousand entries at most), that's an acceptable trade-off here — a longer-lived
+service with a less bounded keyspace would want a scheduled sweep or a real cache
+library (Caffeine) instead.
 
 ## Requirements
 - Java 17

@@ -56,8 +56,23 @@ public class TranslationCache {
         if (!enabled) {
             return Optional.empty();
         }
-        CacheEntry entry = entries.get(key(type, text));
-        if (entry == null || entry.isExpired(clock)) {
+        String key = key(type, text);
+        CacheEntry entry = entries.get(key);
+        if (entry == null) {
+            return Optional.empty();
+        }
+        if (entry.isExpired(clock)) {
+            // Lazy eviction: an expired entry is dead weight, so clear it out
+            // the moment we notice it rather than leaving it in the map
+            // indefinitely. There's no background sweep - entries that are
+            // never read again after expiring will sit in memory until the
+            // same key is written again. Given the bounded keyspace here
+            // (Pokémon name x translation type, a few thousand entries at
+            // most) that's an acceptable trade-off; a longer-lived service
+            // with a less bounded keyspace would want either a scheduled
+            // sweep or a real cache library (Caffeine) with built-in
+            // time-based eviction.
+            entries.remove(key);
             return Optional.empty();
         }
         return Optional.of(entry.translated());
@@ -68,6 +83,11 @@ public class TranslationCache {
             return;
         }
         entries.put(key(type, text), new CacheEntry(translated, clock.instant().plus(ttl)));
+    }
+
+    /** Number of entries currently held, including any not yet lazily evicted. */
+    public int size() {
+        return entries.size();
     }
 
     private String key(TranslationType type, String text) {

@@ -45,6 +45,20 @@ class TranslationCacheTest {
     }
 
     @Test
+    void evictsExpiredEntryFromUnderlyingStorageOnRead() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+        TranslationCache cache = new TranslationCache(true, "PT10M", clock);
+
+        cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
+        assertThat(cache.size()).isEqualTo(1);
+
+        clock.advanceBy(Duration.ofMinutes(11));
+        cache.get(TranslationType.YODA, "hello");
+
+        assertThat(cache.size()).isZero();
+    }
+
+    @Test
     void cacheKeyDistinguishesByTranslationType() {
         TranslationCache cache = new TranslationCache(true, "PT1H", Clock.systemUTC());
 
