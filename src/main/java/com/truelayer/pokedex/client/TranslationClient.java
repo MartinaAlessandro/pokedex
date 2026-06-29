@@ -20,8 +20,9 @@ import java.util.Optional;
  * to the standard description when "for whatever reason" a translation isn't
  * available, rather than failing the whole request.
  *
- * Results are cached (see {@link TranslationCache}) before hitting the
- * network at all, since this API enforces a hard 5-requests-per-minute limit.
+ * Owns the {@code funtranslations.cache.enabled} feature flag: this is the
+ * orchestrator deciding whether to consult/populate the cache at all, while
+ * {@link TranslationCache} itself just knows how to be a cache.
  */
 @Component
 public class TranslationClient {
@@ -30,19 +31,24 @@ public class TranslationClient {
 
     private final RestClient restClient;
     private final TranslationCache cache;
+    private final boolean cacheEnabled;
 
     public TranslationClient(RestClient.Builder restClientBuilder,
                               @Value("${funtranslations.base-url}") String baseUrl,
+                              @Value("${funtranslations.cache.enabled:true}") boolean cacheEnabled,
                               TranslationCache cache) {
         this.restClient = restClientBuilder.baseUrl(baseUrl).build();
         this.cache = cache;
+        this.cacheEnabled = cacheEnabled;
     }
 
     public Optional<String> translate(TranslationType type, String text) {
-        Optional<String> cached = cache.get(type, text);
-        if (cached.isPresent()) {
-            log.debug("Translation cache hit for type '{}'", type);
-            return cached;
+        if (cacheEnabled) {
+            Optional<String> cached = cache.get(type, text);
+            if (cached.isPresent()) {
+                log.debug("Translation cache hit for type '{}'", type);
+                return cached;
+            }
         }
 
         try {
@@ -58,7 +64,9 @@ public class TranslationClient {
                     .map(FunTranslationResponse.Contents::translated)
                     .filter(t -> !t.isBlank());
 
-            translated.ifPresent(t -> cache.put(type, text, t));
+            if (cacheEnabled) {
+                translated.ifPresent(t -> cache.put(type, text, t));
+            }
             return translated;
         } catch (RestClientException e) {
             log.warn("Translation request failed for type '{}': {}", type, e.getMessage());

@@ -13,19 +13,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TranslationCacheTest {
 
     @Test
-    void getReturnsEmptyWhenCacheIsDisabled() {
-        TranslationCache cache = new TranslationCache(false, "PT1H", Clock.systemUTC());
-
-        cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
-
-        assertThat(cache.get(TranslationType.YODA, "hello")).isEmpty();
-        assertThat(cache.isEnabled()).isFalse();
-    }
-
-    @Test
     void cachesAndReturnsValueWithinTtl() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
-        TranslationCache cache = new TranslationCache(true, "PT10M", clock);
+        TranslationCache cache = new TranslationCache("PT10M", clock);
 
         cache.put(TranslationType.SHAKESPEARE, "hello", "Good morrow.");
         clock.advanceBy(Duration.ofMinutes(5));
@@ -36,7 +26,7 @@ class TranslationCacheTest {
     @Test
     void expiresEntryAfterTtlElapses() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
-        TranslationCache cache = new TranslationCache(true, "PT10M", clock);
+        TranslationCache cache = new TranslationCache("PT10M", clock);
 
         cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
         clock.advanceBy(Duration.ofMinutes(11));
@@ -47,7 +37,7 @@ class TranslationCacheTest {
     @Test
     void evictsExpiredEntryFromUnderlyingStorageOnRead() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
-        TranslationCache cache = new TranslationCache(true, "PT10M", clock);
+        TranslationCache cache = new TranslationCache("PT10M", clock);
 
         cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
         assertThat(cache.size()).isEqualTo(1);
@@ -60,20 +50,11 @@ class TranslationCacheTest {
 
     @Test
     void cacheKeyDistinguishesByTranslationType() {
-        TranslationCache cache = new TranslationCache(true, "PT1H", Clock.systemUTC());
+        TranslationCache cache = new TranslationCache("PT1H", Clock.systemUTC());
 
         cache.put(TranslationType.YODA, "hello", "Hello, hmm.");
 
         assertThat(cache.get(TranslationType.SHAKESPEARE, "hello")).isEmpty();
-    }
-
-    @Test
-    void puttingIsANoOpWhenDisabled() {
-        TranslationCache cache = new TranslationCache(false, "PT1H", Clock.systemUTC());
-
-        cache.put(TranslationType.SHAKESPEARE, "anything", "should not be stored");
-
-        assertThat(cache.get(TranslationType.SHAKESPEARE, "anything")).isEmpty();
     }
 
     /**

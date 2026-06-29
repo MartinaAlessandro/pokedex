@@ -18,14 +18,16 @@ import java.util.concurrent.ConcurrentHashMap;
  * calls against FunTranslations' strict 5-requests-per-minute limit (see the
  * /pokemon/translated/{name} flow in PokemonService).
  *
- * Toggle with {@code funtranslations.cache.enabled}; entries expire after
- * {@code funtranslations.cache.ttl} (ISO-8601 duration, e.g. {@code PT1H}).
+ * This class only knows how to *be* a cache - get, put, expire. Whether it's
+ * used at all is a feature-flag decision ({@code funtranslations.cache.enabled})
+ * that belongs to its caller, {@link TranslationClient}, not to the cache
+ * itself; baking an enabled/disabled switch in here would make this do two
+ * unrelated jobs.
  *
  * {@code Clock} is a Spring bean (see {@code ClockConfig}) rather than a
  * direct {@code Clock.systemUTC()} call, so this class has exactly one
  * constructor - tests call it directly with a fake clock to exercise TTL
- * expiry without sleeping the test thread, and there's no ambiguity for
- * Spring to resolve at startup.
+ * expiry without sleeping the test thread.
  *
  * For a multi-instance production deployment this would be swapped for a
  * shared cache (e.g. Redis) so all instances benefit from the same entries -
@@ -35,27 +37,17 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class TranslationCache {
 
-    private final boolean enabled;
     private final Duration ttl;
     private final Clock clock;
     private final Map<String, CacheEntry> entries = new ConcurrentHashMap<>();
 
-    public TranslationCache(@Value("${funtranslations.cache.enabled:true}") boolean enabled,
-                             @Value("${funtranslations.cache.ttl:PT1H}") String ttl,
+    public TranslationCache(@Value("${funtranslations.cache.ttl:PT1H}") String ttl,
                              Clock clock) {
-        this.enabled = enabled;
         this.ttl = Duration.parse(ttl);
         this.clock = clock;
     }
 
-    public boolean isEnabled() {
-        return enabled;
-    }
-
     public Optional<String> get(TranslationType type, String text) {
-        if (!enabled) {
-            return Optional.empty();
-        }
         String key = key(type, text);
         CacheEntry entry = entries.get(key);
         if (entry == null) {
@@ -79,9 +71,6 @@ public class TranslationCache {
     }
 
     public void put(TranslationType type, String text, String translated) {
-        if (!enabled) {
-            return;
-        }
         entries.put(key(type, text), new CacheEntry(translated, clock.instant().plus(ttl)));
     }
 

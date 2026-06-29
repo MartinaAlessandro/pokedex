@@ -98,12 +98,14 @@ docker run -p 5000:5000 pokedex-api
   in the service.
 - **Habitat can be absent.** A few PokéAPI species (e.g. Ditto) have no habitat —
   handled explicitly rather than assumed always-present.
-- **Translation results are cached** (`TranslationCache`) keyed by translation type +
-  text, with a configurable TTL and an on/off switch — see "Translation caching"
-  above. It's a plain `ConcurrentHashMap`, not Caffeine/Redis: no extra dependency
-  for something this size. `Clock` is exposed as its own Spring bean (`ClockConfig`)
-  rather than called directly, so the cache has exactly one constructor and tests
-  can pass in a fake clock to exercise TTL expiry without sleeping the test thread.
+- **Translation results are cached** (`TranslationCache`), keyed by translation type +
+  text, with a configurable TTL — see "Translation caching" above. The cache itself
+  has no concept of "on/off": it just knows how to be a cache. The
+  `funtranslations.cache.enabled` switch is owned by `TranslationClient`, the
+  orchestrator deciding whether to consult it at all — keeping those two concerns
+  apart. `Clock` is exposed as its own Spring bean (`ClockConfig`) rather than called
+  directly, so the cache has exactly one constructor and tests can pass in a fake
+  clock to exercise TTL expiry without sleeping the test thread.
 - **Centralized error handling** via `@RestControllerAdvice`: a missing Pokémon
   returns `404` with a clear message; any other upstream failure returns `502`
   rather than leaking a stack trace.
