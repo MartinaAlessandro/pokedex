@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -17,6 +18,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handlePokemonNotFound(PokemonNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ErrorResponse(ex.getMessage()));
+    }
+
+    // Triggered by things like a browser's automatic GET /favicon.ico - this
+    // is a plain REST API with no static resources, so it's an expected 404,
+    // not an application error worth logging at ERROR level.
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoStaticResource(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("Resource not found."));
     }
 
     // Thrown by PokeApiClient for anything other than a 404 (timeouts, 5xx, etc.)
