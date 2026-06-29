@@ -10,3 +10,10 @@ funtranslations:
   # Endpoints are POST /translate/yoda and POST /translate/shakespeare with a
   # JSON body of {"text": "..."}.
   base-url: https://api.funtranslations.mercxry.me/v1
+  cache:
+    # FunTranslations enforces a hard 5-requests-per-minute limit, so caching
+    # translation results (same text + same type always -> same output) cuts
+    # real traffic to it dramatically. Set to false to always hit the network.
+    enabled: true
+    # ISO-8601 duration (e.g. PT1H = 1 hour, PT10M = 10 minutes).
+    ttl: PT1H

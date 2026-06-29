@@ -15,6 +15,17 @@ Shakespearean or Yoda-speak. Built for the Software Engineering Challenge.
 2. Everything else → Shakespeare translation
 3. If the translation can't be obtained for any reason → fall back to the standard description
 
+### Translation caching
+FunTranslations enforces a hard **5 requests/minute** limit. Since translating the
+same text with the same mode always produces the same output, results are cached
+in-memory before any network call is made. Configurable in `application.yml`:
+```yaml
+funtranslations:
+  cache:
+    enabled: true   # set to false to always hit the network
+    ttl: PT1H       # ISO-8601 duration
+```
+
 ## Requirements
 - Java 17
 - Maven 3.9+
@@ -82,6 +93,11 @@ docker run -p 5000:5000 pokedex-api
   in the service.
 - **Habitat can be absent.** A few PokéAPI species (e.g. Ditto) have no habitat —
   handled explicitly rather than assumed always-present.
+- **Translation results are cached** (`TranslationCache`) keyed by translation type +
+  text, with a configurable TTL and an on/off switch — see "Translation caching"
+  above. It's a plain `ConcurrentHashMap`, not Caffeine/Redis: no extra dependency
+  for something this size, and it's injected with a `Clock` so TTL expiry is testable
+  without sleeping the test thread.
 - **Centralized error handling** via `@RestControllerAdvice`: a missing Pokémon
   returns `404` with a clear message; any other upstream failure returns `502`
   rather than leaking a stack trace.
@@ -89,10 +105,10 @@ docker run -p 5000:5000 pokedex-api
   overridden per environment without touching code.
 
 ## What I'd do differently for production
-- **Caching.** PokéAPI species data barely changes, and this challenge's FunTranslations
-  mirror enforces a hard **5 requests/minute** limit (HTTP 429 with a `retry_after`
-  field, no rate-limit headers). I'd cache both upstream responses (Caffeine locally,
-  or Redis across instances) keyed by Pokémon name and translation type.
+- **A shared, smarter cache.** The current `ConcurrentHashMap` cache is per-instance
+  and lives only as long as the JVM. With multiple instances I'd move it to Redis
+  so they all benefit from the same entries, and I'd also cache PokéAPI species
+  lookups (they barely change) rather than just translations.
 - **Resilience.** Add retries with backoff and a circuit breaker (e.g. Resilience4j)
   around both upstream calls, with explicit connect/read timeouts — right now a slow
   upstream can hang a request indefinitely.
