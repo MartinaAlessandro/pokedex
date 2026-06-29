@@ -5,6 +5,8 @@ pokeapi:
   base-url: https://pokeapi.co/api/v2
 
 funtranslations:
-  # As provided in the challenge brief. Mirrors the official FunTranslations
-  # API shape: GET /translate/{type}.json?text=...
-  base-url: https://funtranslations.mercxry.me
+  # Real API host confirmed from the published openapi.yaml - note the "api."
+  # subdomain and "/v1" path, distinct from the bare swagger-docs domain.
+  # Endpoints are POST /translate/yoda and POST /translate/shakespeare with a
+  # JSON body of {"text": "..."}.
+  base-url: https://api.funtranslations.mercxry.me/v1

@@ -89,9 +89,10 @@ docker run -p 5000:5000 pokedex-api
   overridden per environment without touching code.
 
 ## What I'd do differently for production
-- **Caching.** PokéAPI species data barely changes, and FunTranslations' free tier
-  is heavily rate-limited. I'd cache both upstream responses (Caffeine locally, or
-  Redis across instances) keyed by Pokémon name and translation type.
+- **Caching.** PokéAPI species data barely changes, and this challenge's FunTranslations
+  mirror enforces a hard **5 requests/minute** limit (HTTP 429 with a `retry_after`
+  field, no rate-limit headers). I'd cache both upstream responses (Caffeine locally,
+  or Redis across instances) keyed by Pokémon name and translation type.
 - **Resilience.** Add retries with backoff and a circuit breaker (e.g. Resilience4j)
   around both upstream calls, with explicit connect/read timeouts — right now a slow
   upstream can hang a request indefinitely.
